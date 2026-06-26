@@ -248,12 +248,12 @@ export default function HostPage() {
           <div className="flex flex-col items-center gap-3">
             <button
               onClick={advance}
-              disabled={players.length < 1 || !hostPlayerId}
+              disabled={!hostPlayerId}
               className="bg-accent hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed text-stage font-body font-bold text-xl rounded-2xl px-12 py-5 transition-colors"
             >
               Start game
             </button>
-            {players.length < 1 && (
+            {players.length === 0 && (
               <p className="font-body text-white/40 text-sm">Waiting for players to join…</p>
             )}
           </div>
