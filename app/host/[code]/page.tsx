@@ -8,6 +8,7 @@ import { PlayerList } from "@/components/player-list"
 import { Podium } from "@/components/podium"
 import { useGameSnapshot } from "@/hooks/use-game-snapshot"
 import { advanceRoom, generateQuestions, type GeneratedQuestion } from "@/lib/api-client"
+import { QRCodeSVG } from "qrcode.react"
 
 export default function HostPage() {
   const { code } = useParams<{ code: string }>()
@@ -137,24 +138,41 @@ export default function HostPage() {
       {/* ── LOBBY ── */}
       {room.status === "lobby" && (
         <div className="flex-1 flex flex-col items-center justify-center max-w-2xl mx-auto w-full gap-6">
-          {/* Room code */}
-          <div className="text-center">
-            <div className="inline-block bg-surface rounded-3xl px-10 py-6 border border-accent/25 shadow-[0_0_80px_rgba(255,182,39,0.1)]">
-              <div className="font-display text-9xl text-accent tracking-[0.2em] leading-none select-all [text-shadow:0_0_60px_rgba(255,182,39,0.55),0_0_120px_rgba(255,182,39,0.25)]">
-                {code}
+          {/* Room code + QR */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
+            {/* Room code */}
+            <div className="text-center">
+              <div className="inline-block bg-surface rounded-3xl px-10 py-6 border border-accent/25 shadow-[0_0_80px_rgba(255,182,39,0.1)]">
+                <div className="font-display text-9xl text-accent tracking-[0.2em] leading-none select-all [text-shadow:0_0_60px_rgba(255,182,39,0.55),0_0_120px_rgba(255,182,39,0.25)]">
+                  {code}
+                </div>
+              </div>
+              {/* Share link with copy button */}
+              <div className="mt-3 flex items-center justify-center gap-2">
+                <span className="font-body text-white/40 text-xs truncate max-w-[200px]">
+                  {shareUrl}
+                </span>
+                <button
+                  onClick={copyLink}
+                  className="shrink-0 flex items-center gap-1.5 bg-surface hover:bg-white/10 border border-white/10 text-white/70 hover:text-white font-body text-xs rounded-lg px-3 py-1.5 transition-colors"
+                >
+                  {copied ? "✓ Copied!" : "Copy link"}
+                </button>
               </div>
             </div>
-            {/* Share link with copy button */}
-            <div className="mt-4 flex items-center justify-center gap-2">
-              <span className="font-body text-white/40 text-xs truncate max-w-[220px]">
-                {shareUrl}
-              </span>
-              <button
-                onClick={copyLink}
-                className="shrink-0 flex items-center gap-1.5 bg-surface hover:bg-white/10 border border-white/10 text-white/70 hover:text-white font-body text-xs rounded-lg px-3 py-1.5 transition-colors"
-              >
-                {copied ? "✓ Copied!" : "Copy link"}
-              </button>
+
+            {/* QR code */}
+            <div className="flex flex-col items-center gap-2">
+              <div className="p-3 bg-surface rounded-2xl border border-accent/20">
+                <QRCodeSVG
+                  value={shareUrl}
+                  size={160}
+                  bgColor="#0E2A39"
+                  fgColor="#FFB627"
+                  level="M"
+                />
+              </div>
+              <p className="font-body text-white/40 text-xs">Scan to join</p>
             </div>
           </div>
 
@@ -230,13 +248,13 @@ export default function HostPage() {
           <div className="flex flex-col items-center gap-3">
             <button
               onClick={advance}
-              disabled={players.length < 2 || !hostPlayerId}
+              disabled={players.length < 1 || !hostPlayerId}
               className="bg-accent hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed text-stage font-body font-bold text-xl rounded-2xl px-12 py-5 transition-colors"
             >
               Start game
             </button>
-            {players.length < 2 && (
-              <p className="font-body text-white/40 text-sm">Waiting for at least 2 players</p>
+            {players.length < 1 && (
+              <p className="font-body text-white/40 text-sm">Waiting for players to join…</p>
             )}
           </div>
         </div>

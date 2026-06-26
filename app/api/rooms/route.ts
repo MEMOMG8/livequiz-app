@@ -1,4 +1,5 @@
 import { PutCommand, BatchWriteCommand } from "@aws-sdk/lib-dynamodb"
+import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb"
 import { db, TABLE, ttlInSeconds, pk, skMeta, skQuestion } from "@/lib/dynamo"
 import type { Question } from "@/lib/types"
 
@@ -19,22 +20,30 @@ export async function POST(request: Request) {
   const expires = ttlInSeconds(24)
   const roomPk = pk(code)
 
-  // Write room metadata
-  await db.send(new PutCommand({
-    TableName: TABLE,
-    Item: {
-      pk: roomPk,
-      sk: skMeta(),
-      code,
-      status: "lobby",
-      currentQuestionIndex: 0,
-      totalQuestions: questions.length,
-      timeLimitSeconds,
-      hostPlayerId,
-      questionStartedAt: null,
-      expiresAt: expires,
-    },
-  }))
+  // Write room metadata — condition prevents clobbering an existing room on the rare code collision
+  try {
+    await db.send(new PutCommand({
+      TableName: TABLE,
+      Item: {
+        pk: roomPk,
+        sk: skMeta(),
+        code,
+        status: "lobby",
+        currentQuestionIndex: 0,
+        totalQuestions: questions.length,
+        timeLimitSeconds,
+        hostPlayerId,
+        questionStartedAt: null,
+        expiresAt: expires,
+      },
+      ConditionExpression: "attribute_not_exists(pk)",
+    }))
+  } catch (err) {
+    if (err instanceof ConditionalCheckFailedException) {
+      return Response.json({ error: "Room code collision — please try again" }, { status: 409 })
+    }
+    throw err
+  }
 
   // Write host player
   await db.send(new PutCommand({

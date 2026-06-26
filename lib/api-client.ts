@@ -7,12 +7,10 @@ export interface GeneratedQuestion {
   timeLimitSeconds: number
 }
 
-export async function createRoom(
+async function createRoomOnce(
   hostPlayerId: string,
   hostDisplayName: string,
-  topic: string = "General Knowledge"
-): Promise<{ code: string; aiGenerated: boolean; questions: GeneratedQuestion[] }> {
-  // Step 1: create room with fallback questions so the game always works
+): Promise<{ code: string } | { collision: true }> {
   const res = await fetch("/api/rooms", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -27,11 +25,26 @@ export async function createRoom(
       hostDisplayName,
     }),
   })
+  if (res.status === 409) return { collision: true }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
     throw new Error(data.error ?? "Failed to create room")
   }
-  const { code } = await res.json()
+  return res.json()
+}
+
+export async function createRoom(
+  hostPlayerId: string,
+  hostDisplayName: string,
+  topic: string = "General Knowledge"
+): Promise<{ code: string; aiGenerated: boolean; questions: GeneratedQuestion[] }> {
+  // Step 1: create room — retry once on the rare code collision (1-in-2B chance)
+  let result = await createRoomOnce(hostPlayerId, hostDisplayName)
+  if ("collision" in result) {
+    result = await createRoomOnce(hostPlayerId, hostDisplayName)
+    if ("collision" in result) throw new Error("Room code collision — please try again")
+  }
+  const { code } = result
 
   // Step 2: generate AI questions immediately and replace the fallback ones
   try {
