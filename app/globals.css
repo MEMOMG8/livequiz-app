@@ -31,3 +31,49 @@ body {
   font-family: var(--font-body);
   min-height: 100%;
 }
+
+/* ── Arcade answer button ──────────────────────────────────────────────────── */
+
+.answer-btn {
+  transition:
+    transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter     120ms ease,
+    opacity    150ms ease,
+    box-shadow 150ms ease;
+}
+
+/* Fast compression on press, spring release handled by the cubic-bezier above */
+.answer-btn:active:not(:disabled) {
+  transform: scale(0.88) !important;
+  filter: brightness(0.72) !important;
+  transition-duration: 60ms;
+  transition-timing-function: ease-in;
+}
+
+/* Brief brightness flash when an answer is locked in */
+@keyframes answer-flash {
+  0%   { filter: brightness(2) saturate(1.4); }
+  100% { filter: brightness(0.95) saturate(1); }
+}
+
+.answer-flash {
+  animation: answer-flash 380ms ease-out forwards;
+}
+
+/* ── Podium blocks ─────────────────────────────────────────────────────────── */
+
+@keyframes podium-rise {
+  from {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.podium-block {
+  transform-origin: bottom;
+  animation: podium-rise 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}

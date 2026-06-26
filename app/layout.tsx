@@ -14,8 +14,21 @@ const manrope = Manrope({
 })
 
 export const metadata: Metadata = {
-  title: "LiveQuiz — Live Multiplayer Trivia",
-  description: "Host or join a live multiplayer trivia game",
+  metadataBase: new URL("https://livequiz-app-psi.vercel.app"),
+  title: "LiveQuiz — AI-powered multiplayer trivia",
+  description: "Type a topic, get instant AI-generated questions, and play live with anyone. No sign-up required.",
+  openGraph: {
+    title: "LiveQuiz — AI-powered multiplayer trivia",
+    description: "Type a topic → Claude generates 5 questions → play live with anyone. No sign-up needed.",
+    url: "https://livequiz-app-psi.vercel.app",
+    siteName: "LiveQuiz",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "LiveQuiz — AI-powered multiplayer trivia",
+    description: "Type a topic → Claude generates 5 questions → play live with anyone.",
+  },
 }
 
 export default function RootLayout({

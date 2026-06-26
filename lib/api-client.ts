@@ -1,9 +1,18 @@
 import { MOCK_QUESTIONS } from "./mock-data"
 
+export interface GeneratedQuestion {
+  text: string
+  options: string[]
+  correctOptionIndex: number
+  timeLimitSeconds: number
+}
+
 export async function createRoom(
   hostPlayerId: string,
-  hostDisplayName: string
-): Promise<{ code: string }> {
+  hostDisplayName: string,
+  topic: string = "General Knowledge"
+): Promise<{ code: string; aiGenerated: boolean; questions: GeneratedQuestion[] }> {
+  // Step 1: create room with fallback questions so the game always works
   const res = await fetch("/api/rooms", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -22,7 +31,25 @@ export async function createRoom(
     const data = await res.json().catch(() => ({}))
     throw new Error(data.error ?? "Failed to create room")
   }
-  return res.json()
+  const { code } = await res.json()
+
+  // Step 2: generate AI questions immediately and replace the fallback ones
+  try {
+    const result = await generateQuestions(code, topic, hostPlayerId)
+    return { code, aiGenerated: true, questions: result.questions }
+  } catch (err) {
+    console.warn("[LiveQuiz] AI generation failed, keeping fallback questions:", err)
+    return {
+      code,
+      aiGenerated: false,
+      questions: MOCK_QUESTIONS.map((q) => ({
+        text: q.text,
+        options: q.options,
+        correctOptionIndex: q.correctOptionIndex!,
+        timeLimitSeconds: 20,
+      })),
+    }
+  }
 }
 
 export async function joinRoom(
@@ -61,5 +88,22 @@ export async function submitAnswer(
     body: JSON.stringify({ playerId, questionIndex, selectedOptionIndex }),
   })
   if (!res.ok) throw new Error("Failed to submit answer")
+  return res.json()
+}
+
+export async function generateQuestions(
+  code: string,
+  topic: string,
+  hostPlayerId: string
+): Promise<{ questions: GeneratedQuestion[] }> {
+  const res = await fetch(`/api/rooms/${code}/generate-questions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ topic, hostPlayerId }),
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error((data as Record<string, unknown>).error as string ?? "Failed to generate questions")
+  }
   return res.json()
 }

@@ -112,7 +112,7 @@ export async function GET(
 
   const snapshot: GameSnapshot = {
     room,
-    players: players.sort((a, b) => b.score - a.score),
+    players: players.filter((p) => !p.isHost).sort((a, b) => b.score - a.score),
     currentQuestion,
     answeredCount: answersForCurrent.length,
     results,

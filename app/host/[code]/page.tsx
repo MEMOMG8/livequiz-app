@@ -7,7 +7,7 @@ import { CountdownBar } from "@/components/countdown-bar"
 import { PlayerList } from "@/components/player-list"
 import { Podium } from "@/components/podium"
 import { useGameSnapshot } from "@/hooks/use-game-snapshot"
-import { advanceRoom } from "@/lib/api-client"
+import { advanceRoom, generateQuestions, type GeneratedQuestion } from "@/lib/api-client"
 
 export default function HostPage() {
   const { code } = useParams<{ code: string }>()
@@ -15,7 +15,14 @@ export default function HostPage() {
   const { snapshot, loading, error } = useGameSnapshot(code)
 
   const [hostPlayerId, setHostPlayerId] = useState("")
+  const [topic, setTopic] = useState("")
+  const [aiGenerated, setAiGenerated] = useState(false)
   const advancingRef = useRef(false)
+
+  const [topicInput, setTopicInput] = useState("")
+  const [aiLoading, setAiLoading] = useState(false)
+  const [aiError, setAiError] = useState("")
+  const [aiQuestions, setAiQuestions] = useState<GeneratedQuestion[] | null>(null)
 
   useEffect(() => {
     try {
@@ -23,6 +30,12 @@ export default function HostPage() {
       if (raw) {
         const session = JSON.parse(raw)
         if (session.isHost && session.playerId) setHostPlayerId(session.playerId)
+        if (session.topic) {
+          setTopic(session.topic)
+          setTopicInput(session.topic)
+        }
+        if (session.aiGenerated !== undefined) setAiGenerated(session.aiGenerated)
+        if (Array.isArray(session.generatedQuestions)) setAiQuestions(session.generatedQuestions)
       }
     } catch {}
   }, [])
@@ -37,7 +50,33 @@ export default function HostPage() {
     }
   }
 
-  // Loading / error states
+  async function handleGenerate() {
+    const t = topicInput.trim()
+    if (!t || aiLoading || !hostPlayerId) return
+    setAiLoading(true)
+    setAiError("")
+    try {
+      const result = await generateQuestions(code, t, hostPlayerId)
+      setAiQuestions(result.questions)
+      setTopic(t)
+      setAiGenerated(true)
+      try {
+        const raw = sessionStorage.getItem("livequiz_session")
+        if (raw) {
+          const session = JSON.parse(raw)
+          sessionStorage.setItem(
+            "livequiz_session",
+            JSON.stringify({ ...session, topic: t, aiGenerated: true, generatedQuestions: result.questions })
+          )
+        }
+      } catch {}
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : "Generation failed — try again")
+    } finally {
+      setAiLoading(false)
+    }
+  }
+
   if (loading) {
     return (
       <main className="min-h-screen flex items-center justify-center">
@@ -64,6 +103,9 @@ export default function HostPage() {
     ? room.questionStartedAt + room.timeLimitSeconds * 1000
     : Date.now() + room.timeLimitSeconds * 1000
 
+  const appHost = typeof window !== "undefined" ? window.location.hostname : "livequiz-app-psi.vercel.app"
+  const hasQuestions = aiQuestions !== null
+
   return (
     <main className="min-h-screen p-6 flex flex-col">
       {/* Header */}
@@ -83,19 +125,88 @@ export default function HostPage() {
 
       {/* ── LOBBY ── */}
       {room.status === "lobby" && (
-        <div className="flex-1 flex flex-col items-center justify-center max-w-2xl mx-auto w-full gap-8">
+        <div className="flex-1 flex flex-col items-center justify-center max-w-2xl mx-auto w-full gap-6">
+          {/* Room code */}
           <div className="text-center">
-            <p className="font-body text-white/60 text-lg mb-2">Players join at livequiz.app with code</p>
-            <div className="font-display text-9xl text-accent tracking-[0.15em] leading-none select-all">
-              {code}
+            <p className="font-body text-white/50 text-sm mb-4 uppercase tracking-widest">
+              {appHost}
+            </p>
+            <div className="inline-block bg-surface rounded-3xl px-10 py-6 border border-accent/25 shadow-[0_0_80px_rgba(255,182,39,0.1)]">
+              <div className="font-display text-9xl text-accent tracking-[0.2em] leading-none select-all [text-shadow:0_0_60px_rgba(255,182,39,0.55),0_0_120px_rgba(255,182,39,0.25)]">
+                {code}
+              </div>
             </div>
           </div>
+
+          {/* Topic badge + questions status */}
+          {topic && (
+            <div className="flex items-center gap-3">
+              <span className="bg-surface border border-white/10 rounded-full px-4 py-1.5 font-body text-white/70 text-sm">
+                Topic: <span className="text-accent font-semibold">{topic}</span>
+              </span>
+              {aiGenerated ? (
+                <span className="font-body text-success text-sm font-semibold">✓ AI questions ready</span>
+              ) : (
+                <span className="font-body text-white/40 text-sm">Using fallback questions</span>
+              )}
+            </div>
+          )}
+
+          {/* Players */}
           <div className="w-full">
             <p className="font-body text-white/50 text-sm uppercase tracking-wide mb-3">
               {players.length} player{players.length !== 1 ? "s" : ""} in lobby
             </p>
             <PlayerList players={players} />
           </div>
+
+          {/* AI Question Generation / Regeneration */}
+          <div className="w-full bg-surface rounded-2xl p-5 space-y-4 border border-white/5">
+            <div className="flex items-center gap-2">
+              <span className="text-xl">✨</span>
+              <h3 className="font-display text-2xl text-white">
+                {hasQuestions ? "CHANGE TOPIC" : "GENERATE WITH AI"}
+              </h3>
+            </div>
+            <div className="flex gap-3">
+              <input
+                type="text"
+                value={topicInput}
+                onChange={(e) => setTopicInput(e.target.value.slice(0, 80))}
+                onKeyDown={(e) => e.key === "Enter" && handleGenerate()}
+                placeholder={hasQuestions ? "Try a different topic…" : "e.g. history of Mexico, Marvel, JavaScript…"}
+                disabled={aiLoading}
+                className="flex-1 bg-stage border border-white/20 rounded-xl px-4 py-3 font-body text-white placeholder:text-white/20 focus:outline-none focus:border-accent disabled:opacity-50 text-sm"
+              />
+              <button
+                onClick={handleGenerate}
+                disabled={!topicInput.trim() || aiLoading || !hostPlayerId}
+                className="shrink-0 bg-accent hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed text-stage font-body font-bold rounded-xl px-5 py-3 transition-colors flex items-center gap-2"
+              >
+                {aiLoading ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-stage/30 border-t-stage rounded-full animate-spin" />
+                    <span>Generating…</span>
+                  </>
+                ) : hasQuestions ? "Regenerate" : "Generate"}
+              </button>
+            </div>
+            {aiError && <p className="font-body text-danger text-sm">{aiError}</p>}
+            {aiQuestions && (
+              <div className="space-y-2 pt-1">
+                <p className="font-body text-success text-sm font-semibold">✓ {aiQuestions.length} questions ready</p>
+                <ol className="space-y-1">
+                  {aiQuestions.map((q, i) => (
+                    <li key={i} className="font-body text-white/60 text-sm leading-snug">
+                      {i + 1}. {q.text}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </div>
+
+          {/* Start button */}
           <div className="flex flex-col items-center gap-3">
             <button
               onClick={advance}

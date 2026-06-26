@@ -9,6 +9,7 @@ export default function LandingPage() {
   const router = useRouter()
 
   const [hostName, setHostName] = useState("")
+  const [hostTopic, setHostTopic] = useState("")
   const [hostLoading, setHostLoading] = useState(false)
   const [hostError, setHostError] = useState("")
 
@@ -16,18 +17,28 @@ export default function LandingPage() {
   const [joinName, setJoinName] = useState("")
   const [joinLoading, setJoinLoading] = useState(false)
   const [joinError, setJoinError] = useState("")
+  const [showJoin, setShowJoin] = useState(false)
 
   async function handleHost(e: React.FormEvent) {
     e.preventDefault()
     const displayName = hostName.trim() || "Host"
+    const topic = hostTopic.trim() || "General Knowledge"
     setHostLoading(true)
     setHostError("")
     try {
       const hostPlayerId = generatePlayerId()
-      const { code } = await createRoom(hostPlayerId, displayName)
+      const { code, aiGenerated, questions } = await createRoom(hostPlayerId, displayName, topic)
       sessionStorage.setItem(
         "livequiz_session",
-        JSON.stringify({ playerId: hostPlayerId, displayName, roomCode: code, isHost: true })
+        JSON.stringify({
+          playerId: hostPlayerId,
+          displayName,
+          roomCode: code,
+          isHost: true,
+          topic,
+          aiGenerated,
+          generatedQuestions: questions,
+        })
       )
       router.push(`/host/${code}`)
     } catch (err) {
@@ -59,85 +70,119 @@ export default function LandingPage() {
   }
 
   return (
-    <main className="flex-1 flex flex-col items-center justify-center px-4 py-16 min-h-screen">
-      <div className="mb-12 text-center">
-        <h1 className="font-display text-8xl text-accent tracking-wider leading-none">
+    <main className="min-h-screen flex flex-col items-center justify-center px-4 py-12">
+      {/* Logotype */}
+      <div className="mb-8 text-center">
+        <h1 className="font-display text-[clamp(4rem,12vw,7rem)] text-accent tracking-wider leading-none">
           LIVE<span className="text-white">QUIZ</span>
         </h1>
-        <p className="font-body text-white/60 mt-2 text-lg">Live multiplayer trivia</p>
+        <p className="font-body text-white/60 mt-3 text-base max-w-sm mx-auto leading-relaxed">
+          Type a topic → Claude generates 5 questions instantly →
+          play live with anyone. No sign-up required.
+        </p>
       </div>
 
-      <div className="w-full max-w-3xl grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Host card */}
-        <form onSubmit={handleHost} className="bg-surface rounded-3xl p-8 flex flex-col items-center text-center gap-5 border border-white/5">
-          <div className="text-5xl">🎮</div>
-          <div>
-            <h2 className="font-display text-4xl text-white">HOST A GAME</h2>
-            <p className="font-body text-white/60 mt-2 text-sm">
-              Generate a room code and share it with players.
-            </p>
-          </div>
+      {/* Host form — primary CTA */}
+      <form
+        onSubmit={handleHost}
+        className="w-full max-w-md bg-surface rounded-3xl p-8 flex flex-col gap-4 border border-white/5 mb-6"
+      >
+        <h2 className="font-display text-3xl text-white text-center">CREATE A GAME</h2>
+
+        <div>
+          <label className="font-body text-white/50 text-xs uppercase tracking-wide block mb-1.5">
+            Topic <span className="text-white/30">(optional — defaults to General Knowledge)</span>
+          </label>
           <input
             type="text"
-            value={hostName}
-            onChange={(e) => setHostName(e.target.value.slice(0, 20))}
-            placeholder="Your name (optional)"
+            value={hostTopic}
+            onChange={(e) => setHostTopic(e.target.value.slice(0, 80))}
+            placeholder="e.g. World History, JavaScript, Marvel…"
+            disabled={hostLoading}
+            className="w-full bg-stage border border-white/20 rounded-xl px-4 py-3 font-body text-white placeholder:text-white/20 focus:outline-none focus:border-accent disabled:opacity-50 text-sm"
+          />
+        </div>
+
+        <input
+          type="text"
+          value={hostName}
+          onChange={(e) => setHostName(e.target.value.slice(0, 20))}
+          placeholder="Your name (optional)"
+          disabled={hostLoading}
+          className="w-full bg-stage border border-white/20 rounded-xl px-4 py-3 font-body text-white placeholder:text-white/20 focus:outline-none focus:border-accent disabled:opacity-50 text-sm"
+        />
+
+        {hostError && <p className="font-body text-danger text-sm">{hostError}</p>}
+
+        <button
+          type="submit"
+          disabled={hostLoading}
+          className="w-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-stage font-body font-bold text-xl rounded-xl py-4 transition-colors flex items-center justify-center gap-2"
+        >
+          {hostLoading ? (
+            <>
+              <div className="w-4 h-4 border-2 border-stage/30 border-t-stage rounded-full animate-spin" />
+              Generating questions…
+            </>
+          ) : "Create game →"}
+        </button>
+      </form>
+
+      {/* Feature chips */}
+      <div className="flex flex-wrap justify-center gap-2 mb-6">
+        {[
+          { icon: "⚡", text: "AI questions in seconds" },
+          { icon: "🌍", text: "Play with anyone globally" },
+          { icon: "📊", text: "Live leaderboard" },
+        ].map(({ icon, text }) => (
+          <span
+            key={text}
+            className="flex items-center gap-1.5 bg-surface border border-white/10 rounded-full px-4 py-1.5 font-body text-white/60 text-sm"
+          >
+            {icon} {text}
+          </span>
+        ))}
+      </div>
+
+      {/* Join toggle — secondary action */}
+      <button
+        onClick={() => setShowJoin((v) => !v)}
+        className="font-body text-white/40 hover:text-white/80 text-sm transition-colors"
+      >
+        Have a room code? Join a game ↓
+      </button>
+
+      {showJoin && (
+        <form
+          onSubmit={handleJoin}
+          className="mt-4 w-full max-w-md bg-surface rounded-3xl p-7 flex flex-col gap-4 border border-white/5"
+        >
+          <h3 className="font-display text-2xl text-white text-center">JOIN A GAME</h3>
+          <input
+            type="text"
+            value={joinCode}
+            onChange={(e) => { setJoinCode(e.target.value.toUpperCase().slice(0, 6)); setJoinError("") }}
+            placeholder="ROOM CODE"
+            maxLength={6}
+            className="w-full bg-stage border border-white/20 rounded-xl px-4 py-3 font-display text-3xl text-white text-center tracking-widest placeholder:text-white/20 focus:outline-none focus:border-accent"
+          />
+          <input
+            type="text"
+            value={joinName}
+            onChange={(e) => { setJoinName(e.target.value.slice(0, 20)); setJoinError("") }}
+            placeholder="Your name"
             className="w-full bg-stage border border-white/20 rounded-xl px-4 py-3 font-body text-white placeholder:text-white/20 focus:outline-none focus:border-accent text-sm"
           />
-          {hostError && <p className="font-body text-danger text-sm">{hostError}</p>}
-          <button
-            type="submit"
-            disabled={hostLoading}
-            className="w-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-stage font-body font-bold text-lg rounded-xl py-4 transition-colors"
-          >
-            {hostLoading ? "Creating room…" : "Start hosting"}
-          </button>
-        </form>
-
-        {/* Join card */}
-        <form onSubmit={handleJoin} className="bg-surface rounded-3xl p-8 flex flex-col gap-5 border border-white/5">
-          <div className="text-center">
-            <div className="text-5xl mb-3">📱</div>
-            <h2 className="font-display text-4xl text-white">JOIN A GAME</h2>
-            <p className="font-body text-white/60 mt-2 text-sm">
-              Enter the room code shown on the host screen.
-            </p>
-          </div>
-          <div>
-            <label className="font-body text-white/70 text-xs font-semibold uppercase tracking-wide block mb-2">
-              Room code
-            </label>
-            <input
-              type="text"
-              value={joinCode}
-              onChange={(e) => { setJoinCode(e.target.value.toUpperCase().slice(0, 6)); setJoinError("") }}
-              placeholder="QUIZ42"
-              maxLength={6}
-              className="w-full bg-stage border border-white/20 rounded-xl px-4 py-3 font-display text-3xl text-white text-center tracking-widest placeholder:text-white/20 focus:outline-none focus:border-accent"
-            />
-          </div>
-          <div>
-            <label className="font-body text-white/70 text-xs font-semibold uppercase tracking-wide block mb-2">
-              Your name
-            </label>
-            <input
-              type="text"
-              value={joinName}
-              onChange={(e) => { setJoinName(e.target.value.slice(0, 20)); setJoinError("") }}
-              placeholder="Enter your name"
-              className="w-full bg-stage border border-white/20 rounded-xl px-4 py-3 font-body text-white placeholder:text-white/20 focus:outline-none focus:border-accent"
-            />
-          </div>
           {joinError && <p className="font-body text-danger text-sm">{joinError}</p>}
           <button
             type="submit"
             disabled={joinLoading}
-            className="w-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-stage font-body font-bold text-lg rounded-xl py-4 transition-colors"
+            className="w-full bg-white/10 hover:bg-white/20 disabled:opacity-50 text-white font-body font-bold text-lg rounded-xl py-3 transition-colors"
           >
             {joinLoading ? "Joining…" : "Join game"}
           </button>
         </form>
-      </div>
+      )}
     </main>
   )
 }
