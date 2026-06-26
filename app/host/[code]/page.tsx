@@ -23,6 +23,7 @@ export default function HostPage() {
   const [aiLoading, setAiLoading] = useState(false)
   const [aiError, setAiError] = useState("")
   const [aiQuestions, setAiQuestions] = useState<GeneratedQuestion[] | null>(null)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     try {
@@ -103,7 +104,17 @@ export default function HostPage() {
     ? room.questionStartedAt + room.timeLimitSeconds * 1000
     : Date.now() + room.timeLimitSeconds * 1000
 
-  const appHost = typeof window !== "undefined" ? window.location.hostname : "livequiz-app-psi.vercel.app"
+  const shareUrl = typeof window !== "undefined"
+    ? `${window.location.origin}/?code=${code}`
+    : `https://livequiz-app-psi.vercel.app/?code=${code}`
+
+  function copyLink() {
+    navigator.clipboard.writeText(shareUrl).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  }
+
   const hasQuestions = aiQuestions !== null
 
   return (
@@ -128,13 +139,22 @@ export default function HostPage() {
         <div className="flex-1 flex flex-col items-center justify-center max-w-2xl mx-auto w-full gap-6">
           {/* Room code */}
           <div className="text-center">
-            <p className="font-body text-white/50 text-sm mb-4 uppercase tracking-widest">
-              {appHost}
-            </p>
             <div className="inline-block bg-surface rounded-3xl px-10 py-6 border border-accent/25 shadow-[0_0_80px_rgba(255,182,39,0.1)]">
               <div className="font-display text-9xl text-accent tracking-[0.2em] leading-none select-all [text-shadow:0_0_60px_rgba(255,182,39,0.55),0_0_120px_rgba(255,182,39,0.25)]">
                 {code}
               </div>
+            </div>
+            {/* Share link with copy button */}
+            <div className="mt-4 flex items-center justify-center gap-2">
+              <span className="font-body text-white/40 text-xs truncate max-w-[220px]">
+                {shareUrl}
+              </span>
+              <button
+                onClick={copyLink}
+                className="shrink-0 flex items-center gap-1.5 bg-surface hover:bg-white/10 border border-white/10 text-white/70 hover:text-white font-body text-xs rounded-lg px-3 py-1.5 transition-colors"
+              >
+                {copied ? "✓ Copied!" : "Copy link"}
+              </button>
             </div>
           </div>
 
