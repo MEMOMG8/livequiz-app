@@ -10,6 +10,7 @@ export interface GeneratedQuestion {
 async function createRoomOnce(
   hostPlayerId: string,
   hostDisplayName: string,
+  questionCount: number,
 ): Promise<{ code: string } | { collision: true }> {
   const res = await fetch("/api/rooms", {
     method: "POST",
@@ -23,6 +24,7 @@ async function createRoomOnce(
       })),
       hostPlayerId,
       hostDisplayName,
+      questionCount,
     }),
   })
   if (res.status === 409) return { collision: true }
@@ -36,20 +38,21 @@ async function createRoomOnce(
 export async function createRoom(
   hostPlayerId: string,
   hostDisplayName: string,
-  topic: string = "General Knowledge"
+  topic: string = "General Knowledge",
+  questionCount: number = 10,
 ): Promise<{ code: string; aiGenerated: boolean; questions: GeneratedQuestion[] }> {
   // Step 1: create room — retry once on the rare code collision (1-in-2B chance)
-  let result = await createRoomOnce(hostPlayerId, hostDisplayName)
+  let result = await createRoomOnce(hostPlayerId, hostDisplayName, questionCount)
   if ("collision" in result) {
-    result = await createRoomOnce(hostPlayerId, hostDisplayName)
+    result = await createRoomOnce(hostPlayerId, hostDisplayName, questionCount)
     if ("collision" in result) throw new Error("Room code collision — please try again")
   }
   const { code } = result
 
   // Step 2: generate AI questions immediately and replace the fallback ones
   try {
-    const result = await generateQuestions(code, topic, hostPlayerId)
-    return { code, aiGenerated: true, questions: result.questions }
+    const aiResult = await generateQuestions(code, topic, hostPlayerId, questionCount)
+    return { code, aiGenerated: true, questions: aiResult.questions }
   } catch (err) {
     console.warn("[LiveQuiz] AI generation failed, keeping fallback questions:", err)
     return {
@@ -82,11 +85,15 @@ export async function joinRoom(
 }
 
 export async function advanceRoom(code: string, hostPlayerId: string): Promise<void> {
-  await fetch(`/api/rooms/${code}/advance`, {
+  const res = await fetch(`/api/rooms/${code}/advance`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ hostPlayerId }),
   })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error((data as Record<string, unknown>).error as string ?? `Advance failed: ${res.status}`)
+  }
 }
 
 export async function submitAnswer(
@@ -107,12 +114,13 @@ export async function submitAnswer(
 export async function generateQuestions(
   code: string,
   topic: string,
-  hostPlayerId: string
+  hostPlayerId: string,
+  questionCount: number = 10,
 ): Promise<{ questions: GeneratedQuestion[] }> {
   const res = await fetch(`/api/rooms/${code}/generate-questions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ topic, hostPlayerId }),
+    body: JSON.stringify({ topic, hostPlayerId, questionCount }),
   })
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))

@@ -5,11 +5,12 @@ import type { Question } from "@/lib/types"
 
 export async function POST(request: Request) {
   const body = await request.json()
-  const { questions, timeLimitSeconds = 20, hostPlayerId, hostDisplayName } = body as {
+  const { questions, timeLimitSeconds = 20, hostPlayerId, hostDisplayName, questionCount } = body as {
     questions: Array<{ text: string; options: string[]; correctOptionIndex: number; timeLimitSeconds?: number }>
     timeLimitSeconds?: number
     hostPlayerId: string
     hostDisplayName: string
+    questionCount?: number
   }
 
   if (!questions?.length || !hostPlayerId || !hostDisplayName) {
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
         code,
         status: "lobby",
         currentQuestionIndex: 0,
-        totalQuestions: questions.length,
+        totalQuestions: questionCount ?? questions.length,
         timeLimitSeconds,
         hostPlayerId,
         questionStartedAt: null,
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
     },
   }))
 
-  // Batch write questions (max 25 per batch, enough for a quiz)
+  // Batch write placeholder questions (replaced by AI generation immediately after)
   const questionItems = questions.map((q, i) => ({
     PutRequest: {
       Item: {
@@ -75,9 +76,15 @@ export async function POST(request: Request) {
     },
   }))
 
-  await db.send(new BatchWriteCommand({
+  const batchResult = await db.send(new BatchWriteCommand({
     RequestItems: { [TABLE]: questionItems },
   }))
+
+  const unprocessed = batchResult.UnprocessedItems?.[TABLE]
+  if (unprocessed && unprocessed.length > 0) {
+    await new Promise((r) => setTimeout(r, 200))
+    await db.send(new BatchWriteCommand({ RequestItems: { [TABLE]: unprocessed } }))
+  }
 
   return Response.json({ code, status: "lobby" }, { status: 201 })
 }

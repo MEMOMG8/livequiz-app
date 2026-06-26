@@ -11,6 +11,7 @@ export default function LandingContent() {
 
   const [hostName, setHostName] = useState("")
   const [hostTopic, setHostTopic] = useState("")
+  const [hostQuestionCount, setHostQuestionCount] = useState(10)
   const [hostLoading, setHostLoading] = useState(false)
   const [hostError, setHostError] = useState("")
 
@@ -37,7 +38,7 @@ export default function LandingContent() {
     setHostError("")
     try {
       const hostPlayerId = generatePlayerId()
-      const { code, aiGenerated, questions } = await createRoom(hostPlayerId, displayName, topic)
+      const { code, aiGenerated, questions } = await createRoom(hostPlayerId, displayName, topic, hostQuestionCount)
       sessionStorage.setItem(
         "livequiz_session",
         JSON.stringify({
@@ -87,7 +88,7 @@ export default function LandingContent() {
           LIVE<span className="text-white">QUIZ</span>
         </h1>
         <p className="font-body text-white/60 mt-3 text-base max-w-sm mx-auto leading-relaxed">
-          Type a topic → Claude generates 5 questions instantly →
+          Type a topic → AI generates your questions instantly →
           play live with anyone. No sign-up required.
         </p>
       </div>
@@ -111,6 +112,23 @@ export default function LandingContent() {
             disabled={hostLoading}
             className="w-full bg-stage border border-white/20 rounded-xl px-4 py-3 font-body text-white placeholder:text-white/20 focus:outline-none focus:border-accent disabled:opacity-50 text-sm"
           />
+        </div>
+
+        <div>
+          <label className="font-body text-white/50 text-xs uppercase tracking-wide block mb-1.5">
+            Number of questions
+          </label>
+          <select
+            value={hostQuestionCount}
+            onChange={(e) => setHostQuestionCount(Number(e.target.value))}
+            disabled={hostLoading}
+            className="w-full bg-stage border border-white/20 rounded-xl px-4 py-3 font-body text-white focus:outline-none focus:border-accent disabled:opacity-50 text-sm"
+          >
+            <option value={5}>5 questions</option>
+            <option value={10}>10 questions (recommended)</option>
+            <option value={15}>15 questions</option>
+            <option value={20}>20 questions</option>
+          </select>
         </div>
 
         <input

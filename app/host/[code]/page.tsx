@@ -25,6 +25,7 @@ export default function HostPage() {
   const [aiError, setAiError] = useState("")
   const [aiQuestions, setAiQuestions] = useState<GeneratedQuestion[] | null>(null)
   const [copied, setCopied] = useState(false)
+  const [advanceError, setAdvanceError] = useState("")
 
   useEffect(() => {
     try {
@@ -45,8 +46,13 @@ export default function HostPage() {
   async function advance() {
     if (advancingRef.current || !hostPlayerId) return
     advancingRef.current = true
+    setAdvanceError("")
     try {
       await advanceRoom(code, hostPlayerId)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to advance — try again"
+      setAdvanceError(msg)
+      setTimeout(() => setAdvanceError(""), 3000)
     } finally {
       advancingRef.current = false
     }
@@ -253,9 +259,13 @@ export default function HostPage() {
             >
               Start game
             </button>
-            {players.length === 0 && (
-              <p className="font-body text-white/40 text-sm">Waiting for players to join…</p>
-            )}
+            <p className="font-body text-white/40 text-sm">
+              {!hostPlayerId
+                ? "Setting up your room…"
+                : players.length === 0
+                  ? "Share the code or scan the QR to invite players"
+                  : `${players.length} player${players.length !== 1 ? "s" : ""} ready to play`}
+            </p>
           </div>
         </div>
       )}
@@ -376,6 +386,11 @@ export default function HostPage() {
           >
             Play again
           </button>
+        </div>
+      )}
+      {advanceError && (
+        <div className="fixed top-4 right-4 bg-danger/10 border border-danger/30 text-danger font-body text-sm rounded-xl px-4 py-3 z-50">
+          {advanceError}
         </div>
       )}
     </main>
